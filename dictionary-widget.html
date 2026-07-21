@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dictionary</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  #dict-widget {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 18px;
+    box-sizing: border-box;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  #dict-title {
+    font-size: 14px;
+    color: #666;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .search-row {
+    display: flex;
+    gap: 8px;
+  }
+  #word-input {
+    flex: 1;
+    padding: 10px;
+    font-size: 15px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+  }
+  #search-btn {
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    background: #1a3c6e;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #search-btn:disabled {
+    background: #9aa8bd;
+    cursor: not-allowed;
+  }
+  #lang-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    font-size: 13px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    margin-top: 10px;
+  }
+  #status-msg {
+    font-size: 13px;
+    color: #999;
+    margin-top: 8px;
+    text-align: center;
+    min-height: 16px;
+  }
+  #result-area {
+    margin-top: 14px;
+  }
+  .word-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .word-title {
+    font-size: 22px;
+    font-weight: bold;
+    color: #1a3c6e;
+  }
+  .phonetic-text {
+    font-size: 14px;
+    color: #777;
+  }
+  .play-btn {
+    background: #eef2f8;
+    border: 1px solid #ccd7e6;
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+    font-size: 15px;
+    color: #1a3c6e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .play-btn:hover {
+    background: #dde6f2;
+  }
+  .pos-block {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #eee;
+  }
+  .pos-label {
+    font-size: 13px;
+    font-weight: bold;
+    color: #1a3c6e;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .definition-item {
+    margin-top: 8px;
+    font-size: 14px;
+    color: #333;
+    line-height: 1.4;
+  }
+  .definition-number {
+    font-weight: bold;
+    color: #1a3c6e;
+    margin-right: 4px;
+  }
+  .example-text {
+    font-size: 13px;
+    color: #777;
+    font-style: italic;
+    margin-top: 3px;
+  }
+  .synonyms-text {
+    font-size: 12px;
+    color: #888;
+    margin-top: 3px;
+  }
+  .translated-block {
+    margin-top: 10px;
+    padding: 10px;
+    background: #f4f7fb;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #1a3c6e;
+  }
+</style>
+</head>
+<body>
+
+<div id="dict-widget">
+  <div id="dict-title">DICTIONARY</div>
+
+  <div class="search-row">
+    <input type="text" id="word-input" placeholder="Type a word...">
+    <button id="search-btn">Search</button>
+  </div>
+
+  <select id="lang-select">
+    <option value="">Meaning translation: None (English only)</option>
+    <option value="hi">Hindi (हिन्दी)</option>
+    <option value="mr">Marathi (मराठी)</option>
+    <option value="gu">Gujarati (ગુજરાતી)</option>
+    <option value="ta">Tamil (தமிழ்)</option>
+    <option value="te">Telugu (తెలుగు)</option>
+    <option value="kn">Kannada (ಕನ್ನಡ)</option>
+    <option value="bn">Bengali (বাংলা)</option>
+    <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
+    <option value="ur">Urdu (اردو)</option>
+    <option value="fr">French</option>
+    <option value="es">Spanish</option>
+    <option value="de">German</option>
+    <option value="zh-CN">Chinese (Simplified)</option>
+    <option value="ja">Japanese</option>
+    <option value="ru">Russian</option>
+    <option value="ar">Arabic</option>
+    <option value="pt">Portuguese</option>
+    <option value="it">Italian</option>
+  </select>
+
+  <div id="status-msg"></div>
+  <div id="result-area"></div>
+</div>
+
+<script>
+(function () {
+  var wordInput = document.getElementById("word-input");
+  var searchBtn = document.getElementById("search-btn");
+  var langSelect = document.getElementById("lang-select");
+  var statusMsg = document.getElementById("status-msg");
+  var resultArea = document.getElementById("result-area");
+
+  var lastEntry = null; // store last fetched dictionary data for re-translation
+
+  function translateSnippet(text, targetLang, callback) {
+    if (!targetLang) { callback(null); return; }
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl="
+      + encodeURIComponent(targetLang) + "&dt=t&q=" + encodeURIComponent(text);
+    fetch(url)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var translated = "";
+        if (data && data[0]) {
+          data[0].forEach(function (seg) { if (seg[0]) translated += seg[0]; });
+        }
+        callback(translated);
+      })
+      .catch(function () { callback(null); });
+  }
+
+  function playAudio(url) {
+    if (!url) return;
+    var audio = new Audio(url);
+    audio.play();
+  }
+
+  function renderEntry(entry) {
+    resultArea.innerHTML = "";
+    lastEntry = entry;
+
+    var targetLang = langSelect.value;
+
+    // Header: word + phonetic + play button
+    var header = document.createElement("div");
+    header.className = "word-header";
+
+    var title = document.createElement("div");
+    title.className = "word-title";
+    title.textContent = entry.word;
+    header.appendChild(title);
+
+    var phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(function(p){return p.text;}) || {}).text;
+    if (phonetic) {
+      var phon = document.createElement("div");
+      phon.className = "phonetic-text";
+      phon.textContent = phonetic;
+      header.appendChild(phon);
+    }
+
+    var audioEntry = entry.phonetics && entry.phonetics.find(function (p) { return p.audio; });
+    if (audioEntry && audioEntry.audio) {
+      var playBtn = document.createElement("button");
+      playBtn.className = "play-btn";
+      playBtn.innerHTML = "&#128266;";
+      playBtn.title = "Play pronunciation";
+      playBtn.addEventListener("click", function () { playAudio(audioEntry.audio); });
+      header.appendChild(playBtn);
+    }
+
+    resultArea.appendChild(header);
+
+    // Meanings
+    entry.meanings.forEach(function (meaning) {
+      var block = document.createElement("div");
+      block.className = "pos-block";
+
+      var posLabel = document.createElement("div");
+      posLabel.className = "pos-label";
+      posLabel.textContent = meaning.partOfSpeech;
+      block.appendChild(posLabel);
+
+      meaning.definitions.slice(0, 3).forEach(function (def, idx) {
+        var defItem = document.createElement("div");
+        defItem.className = "definition-item";
+        defItem.innerHTML = '<span class="definition-number">' + (idx + 1) + '.</span>' + def.definition;
+        block.appendChild(defItem);
+
+        if (def.example) {
+          var ex = document.createElement("div");
+          ex.className = "example-text";
+          ex.textContent = '"' + def.example + '"';
+          block.appendChild(ex);
+        }
+
+        if (def.synonyms && def.synonyms.length) {
+          var syn = document.createElement("div");
+          syn.className = "synonyms-text";
+          syn.textContent = "Synonyms: " + def.synonyms.slice(0, 5).join(", ");
+          block.appendChild(syn);
+        }
+
+        // Translated meaning block
+        if (targetLang) {
+          var translatedBlock = document.createElement("div");
+          translatedBlock.className = "translated-block";
+          translatedBlock.textContent = "Translating...";
+          block.appendChild(translatedBlock);
+
+          translateSnippet(def.definition, targetLang, function (tb) {
+            return function (translated) {
+              tb.textContent = translated ? translated : "Translation unavailable";
+            };
+          }(translatedBlock));
+        }
+      });
+
+      resultArea.appendChild(block);
+    });
+  }
+
+  function searchWord() {
+    var word = wordInput.value.trim();
+    if (!word) {
+      statusMsg.textContent = "Please type a word to search.";
+      return;
+    }
+
+    searchBtn.disabled = true;
+    searchBtn.textContent = "Searching...";
+    statusMsg.textContent = "";
+    resultArea.innerHTML = "";
+
+    fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word))
+      .then(function (res) {
+        if (!res.ok) throw new Error("Not found");
+        return res.json();
+      })
+      .then(function (data) {
+        if (Array.isArray(data) && data.length > 0) {
+          renderEntry(data[0]);
+        } else {
+          statusMsg.textContent = "No results found.";
+        }
+      })
+      .catch(function () {
+        statusMsg.textContent = "Word not found. Please check the spelling.";
+      })
+      .finally(function () {
+        searchBtn.disabled = false;
+        searchBtn.textContent = "Search";
+      });
+  }
+
+  searchBtn.addEventListener("click", searchWord);
+
+  wordInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      searchWord();
+    }
+  });
+
+  // Re-render translations when language selection changes, without re-fetching the word
+  langSelect.addEventListener("change", function () {
+    if (lastEntry) renderEntry(lastEntry);
+  });
+})();
+</script>
+
+</body>
+</html>
